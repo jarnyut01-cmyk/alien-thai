@@ -113,6 +113,7 @@ if /i "%TREE%"=="agent" (
     set "OUTDIR=build-ninja"
 )
 if /i "%CONFIG%"=="Debug" (set "BUILD_PRESET=!PRESET_PREFIX!-debug") else (set "BUILD_PRESET=!PRESET_PREFIX!-release")
+set "CUDAFLAGS=-allow-unsupported-compiler %CUDAFLAGS%"
 echo [build] Building into !OUTDIR! ^(%TREE% tree^).
 cmake --preset !CONFIGURE_PRESET! || exit /b 1
 if defined JOBS (
