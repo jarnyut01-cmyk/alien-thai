@@ -25,6 +25,7 @@ jobs:
           cuda: '12.6.0'
 
       - name: Unshallow vcpkg submodule
+        continue-on-error: true
         shell: pwsh
         run: |
           cd external/vcpkg
