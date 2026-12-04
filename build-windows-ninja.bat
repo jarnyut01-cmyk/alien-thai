@@ -57,7 +57,16 @@ if not defined VSINSTALL (
     exit /b 1
 )
 
-call "%VSINSTALL%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+set "VCVARS_VER="
+for /f "delims=" %%d in ('dir /b /ad "%VSINSTALL%\VC\Tools\MSVC\14.4*" 2^>nul') do set "VCVARS_VER=%%d"
+if defined VCVARS_VER (
+    echo [build] Selecting MSVC toolset !VCVARS_VER! for CUDA 12.6 compatibility.
+    call "%VSINSTALL%\VC\Auxiliary\Build\vcvarsall.bat" x64 -vcvars_ver=!VCVARS_VER! || exit /b 1
+) else (
+    echo [build] No 14.4x toolset found; available MSVC toolsets:
+    dir /b /ad "%VSINSTALL%\VC\Tools\MSVC" 2>nul
+    call "%VSINSTALL%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+)
 
 rem Put the Ninja that ships with the "C++ CMake tools" VS component on PATH.
 set "VSNINJA=%VSINSTALL%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja"
@@ -113,9 +122,33 @@ if /i "%TREE%"=="agent" (
     set "OUTDIR=build-ninja"
 )
 if /i "%CONFIG%"=="Debug" (set "BUILD_PRESET=!PRESET_PREFIX!-debug") else (set "BUILD_PRESET=!PRESET_PREFIX!-release")
-set "CUDAFLAGS=-allow-unsupported-compiler %CUDAFLAGS%"
+set "CL_EXE=%VCToolsInstallDir%bin\Hostx64\x64\cl.exe"
+set "CL_EXE_CMAKE=!CL_EXE:\=/!"
+set "CUDAFLAGS=--use-local-env -allow-unsupported-compiler"
+
+echo [build] Verifying NVCC with MSVC toolset %VCToolsVersion% ^(!CL_EXE!^)...
+echo __global__ void k^(^) {} int main^(^) { return 0; } > "%TEMP%\nvcc_smoke.cu"
+nvcc --use-local-env -allow-unsupported-compiler -ccbin "!CL_EXE!" -arch=sm_75 -c "%TEMP%\nvcc_smoke.cu" -o "%TEMP%\nvcc_smoke.obj" || (
+    echo [build] NVCC smoke test FAILED!
+    exit /b 1
+)
+del "%TEMP%\nvcc_smoke.cu" "%TEMP%\nvcc_smoke.obj" >nul 2>nul
+echo [build] NVCC smoke test PASSED!
+
+set "EXTRA_CMAKE_ARGS=-DCMAKE_C_COMPILER=!CL_EXE_CMAKE! -DCMAKE_CXX_COMPILER=!CL_EXE_CMAKE! -DCMAKE_CUDA_HOST_COMPILER=!CL_EXE_CMAKE!"
+if defined VCVARS_VER (
+    if not exist "!OUTDIR!\triplets" mkdir "!OUTDIR!\triplets"
+    (
+        echo set^(VCPKG_TARGET_ARCHITECTURE x64^)
+        echo set^(VCPKG_CRT_LINKAGE dynamic^)
+        echo set^(VCPKG_LIBRARY_LINKAGE dynamic^)
+        echo set^(VCPKG_PLATFORM_TOOLSET_VERSION "!VCVARS_VER!"^)
+    ) > "!OUTDIR!\triplets\x64-windows.cmake"
+    set "EXTRA_CMAKE_ARGS=!EXTRA_CMAKE_ARGS! -DVCPKG_OVERLAY_TRIPLETS=!OUTDIR!/triplets"
+)
+
 echo [build] Building into !OUTDIR! ^(%TREE% tree^).
-cmake --preset !CONFIGURE_PRESET! || exit /b 1
+cmake --preset !CONFIGURE_PRESET! !EXTRA_CMAKE_ARGS! || exit /b 1
 if defined JOBS (
     echo [build] Limiting build to %JOBS% parallel jobs.
     cmake --build --preset %BUILD_PRESET% -j %JOBS% || exit /b 1
