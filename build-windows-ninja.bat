@@ -128,7 +128,7 @@ set "CUDAFLAGS=--use-local-env -allow-unsupported-compiler"
 
 echo [build] Verifying NVCC with MSVC toolset %VCToolsVersion% ^(!CL_EXE!^)...
 echo __global__ void k^(^) {} int main^(^) { return 0; } > "%TEMP%\nvcc_smoke.cu"
-nvcc --use-local-env -allow-unsupported-compiler -ccbin "!CL_EXE!" -arch=sm_75 -c "%TEMP%\nvcc_smoke.cu" -o "%TEMP%\nvcc_smoke.obj" || (
+nvcc --use-local-env -allow-unsupported-compiler -arch=sm_75 -c "%TEMP%\nvcc_smoke.cu" -o "%TEMP%\nvcc_smoke.obj" || (
     echo [build] NVCC smoke test FAILED!
     exit /b 1
 )
@@ -144,10 +144,10 @@ if defined VCVARS_VER (
         echo set^(VCPKG_PLATFORM_TOOLSET_VERSION "!VCVARS_VER!"^)
     ) > "!OUTDIR!\triplets\x64-windows.cmake"
     echo [build] Building into !OUTDIR! ^(%TREE% tree, MSVC !VCVARS_VER!^).
-    cmake --preset !CONFIGURE_PRESET! "-DCMAKE_C_COMPILER=!CL_EXE_CMAKE!" "-DCMAKE_CXX_COMPILER=!CL_EXE_CMAKE!" "-DCMAKE_CUDA_HOST_COMPILER=!CL_EXE_CMAKE!" "-DVCPKG_OVERLAY_TRIPLETS=!OUTDIR!/triplets" || exit /b 1
+    cmake --preset !CONFIGURE_PRESET! "-DCMAKE_C_COMPILER=!CL_EXE_CMAKE!" "-DCMAKE_CXX_COMPILER=!CL_EXE_CMAKE!" "-DVCPKG_OVERLAY_TRIPLETS=!OUTDIR!/triplets" || exit /b 1
 ) else (
     echo [build] Building into !OUTDIR! ^(%TREE% tree^).
-    cmake --preset !CONFIGURE_PRESET! "-DCMAKE_C_COMPILER=!CL_EXE_CMAKE!" "-DCMAKE_CXX_COMPILER=!CL_EXE_CMAKE!" "-DCMAKE_CUDA_HOST_COMPILER=!CL_EXE_CMAKE!" || exit /b 1
+    cmake --preset !CONFIGURE_PRESET! "-DCMAKE_C_COMPILER=!CL_EXE_CMAKE!" "-DCMAKE_CXX_COMPILER=!CL_EXE_CMAKE!" || exit /b 1
 )
 if defined JOBS (
     echo [build] Limiting build to %JOBS% parallel jobs.
